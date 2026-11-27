@@ -1,7 +1,9 @@
 package hotel.domain.service;
 
+import hotel.domain.booking.Booking;
 import hotel.domain.builder.ReservationDirector;
 import hotel.domain.calendar.CalendarExporter;
+import hotel.domain.events.BookingEvents;
 import hotel.domain.models.BookingResult;
 import hotel.domain.models.DoubleRoom;
 import hotel.domain.models.Guest;
@@ -38,6 +40,13 @@ class FrontDeskTest {
 
     private final List<String> calls = new ArrayList<>();
 
+    // every state change of a booking is also written into "calls"
+    private final BookingEvents events = new BookingEvents();
+
+    FrontDeskTest() {
+        events.subscribe(change -> calls.add("status " + change.from() + " -> " + change.to()));
+    }
+
     /** BookingSystem stub: one free room (or none), always hands out the code RES-TEST. */
     private class StubBookingSystem implements BookingSystem {
         private final Room freeRoom;
@@ -53,20 +62,15 @@ class FrontDeskTest {
         }
 
         @Override
-        public Optional<String> book(Reservation reservation) {
+        public Optional<Booking> book(Reservation reservation) {
             calls.add("book room " + reservation.getRoom().getNumber());
-            return Optional.of("RES-TEST");
-        }
-
-        @Override
-        public boolean cancel(String code) {
-            calls.add("cancel " + code);
-            return true;
+            return Optional.of(new Booking("RES-TEST", reservation, events));
         }
 
         @Override public void addRoom(Room room) { }
         @Override public List<Room> getRooms() { return List.of(); }
-        @Override public List<Reservation> getReservations() { return List.of(); }
+        @Override public Optional<Booking> findBooking(String code) { return Optional.empty(); }
+        @Override public List<Booking> getBookings() { return List.of(); }
     }
 
     private final PricingPolicy fixedPrice = guest -> new PriceCalculator() {
@@ -111,6 +115,7 @@ class FrontDeskTest {
                 "calculate price",
                 "book room 201",
                 "pay 100.00 for RES-TEST",
+                "status PENDING -> CONFIRMED",
                 "export RES-TEST"), calls);
         assertTrue(result.confirmed());
         assertEquals("INVITE RES-TEST", result.calendarInvite());
@@ -126,7 +131,7 @@ class FrontDeskTest {
                 "calculate price",
                 "book room 201",
                 "pay 100.00 for RES-TEST",
-                "cancel RES-TEST"), calls);
+                "status PENDING -> CANCELLED"), calls);
         assertFalse(result.confirmed());
     }
 
