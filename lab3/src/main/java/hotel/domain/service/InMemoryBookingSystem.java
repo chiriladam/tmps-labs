@@ -1,5 +1,7 @@
 package hotel.domain.service;
 
+import hotel.domain.booking.Booking;
+import hotel.domain.events.BookingEvents;
 import hotel.domain.models.Reservation;
 import hotel.domain.models.Room;
 import hotel.domain.models.RoomType;
@@ -12,19 +14,23 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Keeps rooms and reservations in memory (the BookingSystem class from Lab 1).
+ * Keeps rooms and bookings in memory (the BookingSystem class from Lab 1).
  * It is deliberately NOT a Singleton: like a database, it is created once by the
  * client and passed (injected) to the classes that need it.
+ * Bookings are never deleted: a cancelled or checked-out booking stays in the list,
+ * but its state no longer holds the room.
  */
 public class InMemoryBookingSystem implements BookingSystem {
 
     private final ReservationNumberGenerator numberGenerator;
+    private final BookingEvents events;
     private final Map<Integer, Room> rooms = new LinkedHashMap<>();
-    private final Map<String, Reservation> reservations = new LinkedHashMap<>();
+    private final Map<String, Booking> bookings = new LinkedHashMap<>();
 
-    // the generator is injected, so the dependency is visible in the constructor
-    public InMemoryBookingSystem(ReservationNumberGenerator numberGenerator) {
+    // the generator and the event channel are injected, so the dependencies are visible
+    public InMemoryBookingSystem(ReservationNumberGenerator numberGenerator, BookingEvents events) {
         this.numberGenerator = numberGenerator;
+        this.events = events;
     }
 
     @Override
@@ -46,27 +52,29 @@ public class InMemoryBookingSystem implements BookingSystem {
     }
 
     @Override
-    public synchronized Optional<String> book(Reservation reservation) {
+    public synchronized Optional<Booking> book(Reservation reservation) {
         if (!isAvailable(reservation.getRoom(), reservation.getCheckIn(), reservation.getCheckOut())) {
             return Optional.empty();
         }
-        String code = numberGenerator.next();
-        reservations.put(code, reservation);
-        return Optional.of(code);
+        Booking booking = new Booking(numberGenerator.next(), reservation, events);
+        bookings.put(booking.code(), booking);
+        return Optional.of(booking);
     }
 
     @Override
-    public synchronized boolean cancel(String code) {
-        return reservations.remove(code) != null;
+    public synchronized Optional<Booking> findBooking(String code) {
+        return Optional.ofNullable(bookings.get(code));
     }
 
     @Override
-    public synchronized List<Reservation> getReservations() {
-        return new ArrayList<>(reservations.values());
+    public synchronized List<Booking> getBookings() {
+        return new ArrayList<>(bookings.values());
     }
 
     private boolean isAvailable(Room room, LocalDate checkIn, LocalDate checkOut) {
-        return reservations.values().stream()
+        return bookings.values().stream()
+                .filter(Booking::holdsRoom)
+                .map(Booking::reservation)
                 .filter(r -> r.getRoom().getNumber() == room.getNumber())
                 .noneMatch(r -> checkIn.isBefore(r.getCheckOut()) && r.getCheckIn().isBefore(checkOut));
     }

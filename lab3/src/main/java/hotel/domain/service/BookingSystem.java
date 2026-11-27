@@ -1,5 +1,6 @@
 package hotel.domain.service;
 
+import hotel.domain.booking.Booking;
 import hotel.domain.models.Reservation;
 import hotel.domain.models.Room;
 import hotel.domain.models.RoomType;
@@ -9,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Stores the hotel's rooms and reservations.
+ * Stores the hotel's rooms and bookings.
  * It is an interface so that the FrontDesk depends on an abstraction: the demo uses
  * InMemoryBookingSystem, the unit tests use a stub that records every call.
  */
@@ -19,13 +20,14 @@ public interface BookingSystem {
 
     List<Room> getRooms();
 
+    // a room is free when no booking that still holds it overlaps the dates
     Optional<Room> findAvailableRoom(RoomType type, LocalDate checkIn, LocalDate checkOut);
 
-    // returns the confirmation code, or empty if the room is already taken for those dates
-    Optional<String> book(Reservation reservation);
+    // reserves the room and returns a new PENDING booking with a confirmation code,
+    // or empty if the room is already taken for those dates
+    Optional<Booking> book(Reservation reservation);
 
-    // removes a booking again, e.g. when the payment fails
-    boolean cancel(String code);
+    Optional<Booking> findBooking(String code);
 
-    List<Reservation> getReservations();
+    List<Booking> getBookings();
 }

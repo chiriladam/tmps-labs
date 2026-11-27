@@ -1,5 +1,6 @@
 package hotel.domain.service;
 
+import hotel.domain.booking.Booking;
 import hotel.domain.builder.ReservationDirector;
 import hotel.domain.calendar.CalendarExporter;
 import hotel.domain.factory.RoomFactory;
@@ -56,6 +57,14 @@ public class FrontDesk {
         return bookingSystem.getRooms();
     }
 
+    public List<Booking> bookings() {
+        return bookingSystem.getBookings();
+    }
+
+    public Optional<Booking> findBooking(String code) {
+        return bookingSystem.findBooking(code);
+    }
+
     // price of a stay without booking it
     public String quote(Guest guest, RoomType type, LocalDate checkIn, LocalDate checkOut, int guests) {
         Optional<Room> room = bookingSystem.findAvailableRoom(type, checkIn, checkOut);
@@ -106,22 +115,24 @@ public class FrontDesk {
         // 3. calculate the price with the pricing rules (decorators) that apply to this guest
         PriceCalculator pricing = pricingPolicy.pricingFor(guest);
         double price = pricing.calculate(reservation);
-        // 4. reserve the room and get a confirmation code
-        Optional<String> code = bookingSystem.book(reservation);
-        if (code.isEmpty()) {
+        // 4. reserve the room: a new PENDING booking with a confirmation code
+        Optional<Booking> reserved = bookingSystem.book(reservation);
+        if (reserved.isEmpty()) {
             return BookingResult.rejected(guest.name(), "room " + room.get().getNumber() + " was just taken");
         }
-        // 5. take the payment; if it fails, release the room again
-        PaymentResult paid = payment.pay(price, code.get());
+        Booking booking = reserved.get();
+        // 5. take the payment: PENDING -> CONFIRMED, or PENDING -> CANCELLED (releases the room)
+        PaymentResult paid = payment.pay(price, booking.code());
         if (!paid.successful()) {
-            bookingSystem.cancel(code.get());
-            return BookingResult.rejected(guest.name(), paid.message() + " (" + code.get() + " cancelled)");
+            booking.cancel();
+            return BookingResult.rejected(guest.name(), paid.message() + " (" + booking.code() + " cancelled)");
         }
+        booking.confirm();
         // 6. create the calendar invite for the guest (Adapter over the biweekly library)
-        String invite = calendar.export(code.get(), reservation);
+        String invite = calendar.export(booking.code(), reservation);
         String details = String.format("room %d (%s) | %s -> %s | %s EUR %s (%s)%n          price: %s",
                 room.get().getNumber(), type, checkIn, checkOut, Money.eur(price),
                 paid.message(), paid.transactionId(), pricing.breakdown(reservation));
-        return BookingResult.confirmed(code.get(), guest.name(), details, price, invite);
+        return BookingResult.confirmed(booking.code(), guest.name(), details, price, invite);
     }
 }
