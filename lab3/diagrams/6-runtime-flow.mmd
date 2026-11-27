@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    actor U as Receptionist
+    participant C as FrontDeskConsole
+    participant H as CommandHistory «Invoker»
+    participant CMD as CheckInCommand «Command»
+    participant B as Booking «Context / Receiver»
+    participant S as ConfirmedState «State»
+    participant E as BookingEvents «Subject»
+    participant O as AuditLog, HousekeepingBoard, GuestMessenger «Observers»
+
+    U->>C: "check-in RES-0001"
+    C->>C: registry.get("check-in") → new CheckInCommand(booking)
+    C->>H: run(command)
+    H->>CMD: execute()
+    CMD->>B: state() (remembered for undo)
+    CMD->>B: checkIn()
+    B->>S: checkIn(booking)
+    S->>B: changeState(new CheckedInState())
+    B->>E: publish(RES-0001 CONFIRMED → CHECKED_IN)
+    E->>O: onStatusChanged(change), for each observer
+    H->>H: push command onto the history
+    C-->>U: ok: check in RES-0001
+
+    U->>C: "undo"
+    C->>H: undo()
+    H->>CMD: undo()
+    CMD->>B: rollbackTo(ConfirmedState)
+    B->>E: publish(RES-0001 CHECKED_IN → CONFIRMED (undo))
+    E->>O: onStatusChanged(change)

@@ -1,0 +1,60 @@
+classDiagram
+    direction TB
+    class FrontDeskConsole {
+        <<Client>>
+        -Map~String, Function~ commands
+        +handle(String line) boolean
+        +runScript(List lines)
+        +runInteractive(InputStream in)
+    }
+    class CommandHistory {
+        <<Invoker>>
+        -Deque~BookingCommand~ done
+        -Deque~BookingCommand~ undone
+        +run(BookingCommand)
+        +undo() Optional~BookingCommand~
+        +redo() Optional~BookingCommand~
+        +history() List~String~
+    }
+    class BookingCommand {
+        <<interface · Command>>
+        +execute()
+        +undo()
+        +description() String
+    }
+    class BookingStatusCommand {
+        <<abstract>>
+        #Booking booking
+        -BookingState stateBefore
+        #perform()*
+        #action()* String
+        +execute()
+        +undo()
+    }
+    class CheckInCommand {
+        <<Concrete Command>>
+        #perform()
+    }
+    class CheckOutCommand {
+        <<Concrete Command>>
+        #perform()
+    }
+    class CancelBookingCommand {
+        <<Concrete Command>>
+        #perform()
+    }
+    class Booking {
+        <<Receiver>>
+        +checkIn()
+        +checkOut()
+        +cancel()
+        +rollbackTo(BookingState)
+    }
+    FrontDeskConsole --> CommandHistory : run / undo / redo
+    FrontDeskConsole ..> BookingCommand : creates from registry
+    CommandHistory o-- BookingCommand : keeps history
+    BookingCommand <|.. BookingStatusCommand
+    BookingStatusCommand <|-- CheckInCommand
+    BookingStatusCommand <|-- CheckOutCommand
+    BookingStatusCommand <|-- CancelBookingCommand
+    BookingStatusCommand --> Booking : receiver

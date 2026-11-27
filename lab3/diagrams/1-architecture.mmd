@@ -1,0 +1,52 @@
+flowchart LR
+    U["Receptionist<br/>(typed lines or the demo script)"]
+    CON["FrontDeskConsole<br/>«client»<br/>line → command"]
+    CFG["HotelConfiguration<br/>composition root"]
+
+    subgraph command["domain.command  «Command»"]
+        direction LR
+        HIS["CommandHistory<br/>«Invoker» undo · redo"]
+        CMD["CheckInCommand · CheckOutCommand ·<br/>CancelBookingCommand"]
+    end
+
+    subgraph booking["domain.booking  «State»"]
+        direction LR
+        BK["Booking<br/>«Context»"]
+        ST["Pending · Confirmed · CheckedIn ·<br/>CheckedOut · Cancelled"]
+    end
+
+    subgraph events["domain.events + domain.observers  «Observer»"]
+        direction LR
+        EV["BookingEvents<br/>«Subject»"]
+        OBS["AuditLog · HousekeepingBoard ·<br/>GuestMessenger"]
+    end
+
+    subgraph lab2["Lab 1 + Lab 2 patterns"]
+        direction LR
+        FD["FrontDesk «Facade»<br/>books, confirms or cancels"]
+        BS["BookingSystem<br/>stores bookings"]
+        REST["Factory Method · Builder · Singleton ·<br/>Decorator pricing · Adapter calendar"]
+    end
+
+    U --> CON
+    CON -. "create()" .-> CFG
+    CON -- "run · undo · redo" --> HIS
+    HIS -- "execute / undo" --> CMD
+    CMD -- "checkIn · checkOut · cancel" --> BK
+    BK -- "delegates to" --> ST
+    BK -- "publish(change)" --> EV
+    EV -- "notify" --> OBS
+    CON -- "subscribe / unsubscribe" --> EV
+    CON -- "findBooking(code)" --> FD
+    FD -- "book() → new PENDING booking" --> BS
+    FD -- "confirm() / cancel()" --> BK
+    FD --> REST
+
+    classDef command fill:#fff3d6,stroke:#c98a00,stroke-width:2px,color:#000
+    classDef state fill:#e8f1fd,stroke:#2c6db5,stroke-width:2px,color:#000
+    classDef observer fill:#e8f8ec,stroke:#27864a,stroke-width:2px,color:#000
+    classDef plain fill:#f7f7f7,stroke:#999,color:#000
+    class HIS,CMD command
+    class BK,ST state
+    class EV,OBS observer
+    class U,CON,CFG,FD,BS,REST plain

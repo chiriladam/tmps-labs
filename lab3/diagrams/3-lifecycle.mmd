@@ -1,0 +1,10 @@
+stateDiagram-v2
+    direction LR
+    [*] --> PENDING : BookingSystem.book()
+    PENDING --> CONFIRMED : confirm (payment ok)
+    PENDING --> CANCELLED : cancel (payment failed)
+    CONFIRMED --> CHECKED_IN : check-in
+    CONFIRMED --> CANCELLED : cancel
+    CHECKED_IN --> CHECKED_OUT : check-out
+    CHECKED_OUT --> [*]
+    CANCELLED --> [*]

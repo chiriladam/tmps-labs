@@ -1,0 +1,47 @@
+classDiagram
+    direction TB
+    class Booking {
+        <<publishes its changes>>
+        -moveTo(BookingState next, boolean undo)
+    }
+    class BookingEvents {
+        <<Subject>>
+        -List~BookingObserver~ observers
+        +subscribe(BookingObserver)
+        +unsubscribe(BookingObserver)
+        +publish(BookingStatusChange)
+    }
+    class BookingObserver {
+        <<interface · Observer>>
+        +onStatusChanged(BookingStatusChange change)
+    }
+    class BookingStatusChange {
+        <<record · event>>
+        +String code
+        +String guestName
+        +int roomNumber
+        +String from
+        +String to
+        +boolean undo
+    }
+    class AuditLog {
+        <<Concrete Observer>>
+        +onStatusChanged(change)
+        +entries() List~String~
+    }
+    class HousekeepingBoard {
+        <<Concrete Observer>>
+        +onStatusChanged(change)
+        +statusOf(int room) String
+    }
+    class GuestMessenger {
+        <<Concrete Observer>>
+        +onStatusChanged(change)
+        +sent() List~String~
+    }
+    Booking --> BookingEvents : publish(change)
+    BookingEvents o-- BookingObserver : notifies all
+    BookingEvents ..> BookingStatusChange : passes
+    BookingObserver <|.. AuditLog
+    BookingObserver <|.. HousekeepingBoard
+    BookingObserver <|.. GuestMessenger

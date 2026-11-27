@@ -1,0 +1,54 @@
+classDiagram
+    direction TB
+    class Booking {
+        <<Context>>
+        -String code
+        -Reservation reservation
+        -BookingEvents events
+        -BookingState state
+        +confirm()
+        +checkIn()
+        +checkOut()
+        +cancel()
+        +status() String
+        +holdsRoom() boolean
+        ~changeState(BookingState next)
+        +rollbackTo(BookingState previous)
+    }
+    class BookingState {
+        <<interface · State>>
+        +name() String
+        +holdsRoom() boolean
+        +confirm(Booking) refused by default
+        +checkIn(Booking) refused by default
+        +checkOut(Booking) refused by default
+        +cancel(Booking) refused by default
+    }
+    class PendingState {
+        <<Concrete State>>
+        +confirm(Booking)
+        +cancel(Booking)
+    }
+    class ConfirmedState {
+        <<Concrete State>>
+        +checkIn(Booking)
+        +cancel(Booking)
+    }
+    class CheckedInState {
+        <<Concrete State>>
+        +checkOut(Booking)
+    }
+    class CheckedOutState {
+        <<Concrete State · final>>
+    }
+    class CancelledState {
+        <<Concrete State · final>>
+    }
+    class IllegalTransitionException
+    Booking o--> BookingState : current state
+    BookingState <|.. PendingState
+    BookingState <|.. ConfirmedState
+    BookingState <|.. CheckedInState
+    BookingState <|.. CheckedOutState
+    BookingState <|.. CancelledState
+    BookingState ..> IllegalTransitionException : throws for forbidden actions
